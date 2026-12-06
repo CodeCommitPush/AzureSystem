@@ -4,8 +4,9 @@ body{margin:0;min-height:100vh;display:flex;flex-direction:column;background:var
 .shell{width:min(1120px,calc(100% - 48px));margin-inline:auto}
 .topbar{background:#fff;border-bottom:1px solid var(--line)}
 .topbar-inner{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:76px}
-.brand{display:flex;align-items:center;gap:12px;color:var(--ink);text-decoration:none;font-size:19px;letter-spacing:-.4px}
-.brand-mark{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:var(--ink);color:#fff;font-weight:700}
+.brand{display:flex;align-items:center;min-width:0;max-width:100%;text-decoration:none}
+.brand-logo{display:block;width:360px;max-width:100%;height:auto}
+.environment{flex-shrink:0}
 .environment{font-size:13px;color:var(--muted)}
 main{flex:1}
 .intro{padding:76px 0 40px}
