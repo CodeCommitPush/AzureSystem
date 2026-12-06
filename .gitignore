@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+local.settings.json
+*.pem
+*.pfx
+node_modules/
+__pycache__/
+.venv/
+dist/
+build/
