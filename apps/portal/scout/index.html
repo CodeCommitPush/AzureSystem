@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Embedded R&D Scout | Levchenko R&D</title>
+<link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="./scout.css">
+<script src="./scout.js" defer></script>
+</head>
+<body>
+<header class="topbar"><div class="shell topbar-inner">
+<a class="brand" href="/"><img class="brand-logo" src="/assets/logo.png" alt="Levchenko R&D AB" width="720" height="44"></a>
+<a href="/.auth/logout?post_logout_redirect_uri=/access-denied.html">Sign out</a>
+</div></header>
+<main class="shell">
+<section class="intro"><a class="back" href="/">← Workspace</a><p class="eyebrow">RESEARCH & RELATIONSHIPS</p>
+<h1>Embedded R&D Scout</h1><p>Find the right people. Keep the evidence. Build the relationship.</p></section>
+<p class="demo"><strong>Demo workspace</strong> · All people, companies and evidence below are fictional. No database or AI search is connected. Changes last only in this tab and disappear on reload.</p>
+<section class="filters" aria-label="Filter prospects">
+<label>Search<input id="search" type="search" placeholder="Name, company, role or technology"></label>
+<label>Location<select id="location"><option value="">All locations</option></select></label>
+<label>Contact status<select id="filter-status"><option value="">All statuses</option></select></label>
+<button id="reset" type="button">Reset demo</button>
+</section>
+<div class="results-heading"><h2>Prospects</h2><p id="count" role="status" aria-live="polite"></p></div>
+<div class="scout-grid">
+<section class="panel table-panel" aria-label="Prospect results">
+<div class="table-scroll"><table><caption class="sr-only">Fictional prospect results. Select a name to view details.</caption>
+<thead><tr><th scope="col">Name / role</th><th scope="col">Company</th><th scope="col">Location</th><th scope="col">Technical fit</th><th scope="col">Status</th></tr></thead>
+<tbody id="prospects"></tbody></table></div><p id="empty" hidden>No prospects match these filters. Try a broader search.</p>
+</section>
+<aside class="panel details" aria-labelledby="detail-title">
+<h2 id="detail-title">Select a prospect</h2><p id="detail-subtitle"></p>
+<div id="detail-content" hidden>
+<dl><dt>Technical fit</dt><dd id="detail-fit"></dd><dt>Contact details</dt><dd>No verified public contact details in this demo.</dd><dt>Last verified</dt><dd>Not verified — fictional example</dd></dl>
+<h3>Reason to contact</h3><p id="detail-reason"></p>
+<h3>Source evidence</h3><p id="detail-evidence"></p><a id="detail-source" target="_blank" rel="noopener noreferrer">Example source (reserved example.com domain)</a>
+<form id="edit-form">
+<label>Contact status<select id="edit-status"></select></label>
+<label>Notes<textarea id="notes" rows="4" maxlength="4000" placeholder="Demo notes for this tab"></textarea></label>
+<button type="submit" class="primary">Apply demo changes</button>
+<p id="save-message" role="status" aria-live="polite"></p>
+</form>
+</div>
+</aside>
+</div>
+</main>
+<footer class="shell footer"><span>Levchenko R&D AB</span><span>Scout · Demo</span></footer>
+</body></html>
