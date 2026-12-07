@@ -9,3 +9,9 @@ __pycache__/
 .venv/
 dist/
 build/
+
+
+node_modules/
+local.settings.json
+.env
+.env.*

@@ -1,6 +1,12 @@
 {
   "routes": [
     {
+      "route": "/api/*",
+      "allowedRoles": [
+        "workspace"
+      ]
+    },
+    {
       "route": "/.auth/login/github*",
       "statusCode": 404
     },
@@ -34,5 +40,8 @@
   },
   "globalHeaders": {
     "Cache-Control": "no-store"
+  },
+  "platform": {
+    "apiRuntime": "node:22"
   }
 }

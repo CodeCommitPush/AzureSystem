@@ -1,10 +1,10 @@
 # Scout: data model and deployment
 
 ## Current state
-/scout/ uses fictional, in-memory demo data. Notes and status changes disappear on reload. No database, backend, AI search or paid Azure resource has been created.
+The Azure SQL schema has been created by the owner. /scout/ now uses the managed Functions API, with setup and persistence verification documented in backend-setup.md. No AI search is connected. The test button creates an explicitly fictional record only when requested.
 
 ## Tables
-database/001_initial_schema.sql is a proposed Azure SQL / SQL Server (T-SQL) migration to run once on an empty application database. It has not been executed against SQL Server.
+database/001_initial_schema.sql is a proposed Azure SQL / SQL Server (T-SQL) migration to run once on an empty application database. The owner executed it successfully in Azure SQL and confirmed all five tables.
 - companies: UUID primary key, name, location and technical focus.
 - people: UUID primary key; mandatory company FK; optional contact details, notes and verification date; constrained contact status.
 - opportunities: company FK and optional contact. A composite FK enforces that the contact belongs to the same company.
@@ -17,7 +17,8 @@ Delete actions default to NO ACTION to preserve evidence. Names and emails are n
 apps/portal/scout/ is inside the existing Azure deployment root; shared portal assets and workspace-role protection apply. No public route exception is added. SQL and docs are outside that published root. The sibling frontend directory is reserved for a future build-based frontend; current static UI is not duplicated.
 
 ## Next steps
-Provision the selected database and execute/test the migration, including FK, URL uniqueness and exactly-one-target constraints. Add a backend with managed identity or server-side secrets; never expose database credentials in browser code. Enforce workspace authorization on every API endpoint and use validated inputs with parameterized SQL. Replace demo records with API queries, then persist edits. Add evidence-backed search imports with duplicate review.
+Complete backend-setup.md: register the backend Entra identity, grant its database permissions and configure server-side application settings and networking. Verify persistence against Azure SQL, then add evidence-backed search imports with duplicate review. Constraint failure cases still need live database checks.
 
 ## UI verification
-Check combined text/location/status filters, no-results state, detail selection, notes/status edits and Reset demo. Changes are tab-only. Search ignores case. Table scrolls and details stack on small screens. All data is rendered through textContent; source links are limited to HTTP(S). All sample companies and people are fictional and source links use reserved example.com URLs.
+Check combined text/location/status filters, no-results state, detail selection, notes/status edits and Reload prospects. Changes save through the API. Search ignores case and filters the first 500 loaded prospects. The table scrolls and details stack on small screens. Data uses textContent and source links allow HTTP(S). The test prospect has no evidence and is explicitly unverified.
+

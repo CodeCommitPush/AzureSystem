@@ -1,0 +1,5 @@
+{
+  "version": "2.0",
+  "logging": { "logLevel": { "default": "Warning" } },
+  "extensions": { "http": { "routePrefix": "api", "maxOutstandingRequests": 30, "maxConcurrentRequests": 10 } }
+}

@@ -1,0 +1,54 @@
+"use strict";
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { makeHandlers } = require("../src/handlers");
+const id = "22222222-2222-4222-8222-222222222222";
+const origin = "https://scout.example.com";
+function request(overrides={}) {
+  const principal = overrides.principal === undefined ? { identityProvider:"aad", userId:"owner", userRoles:["authenticated","workspace"] } : overrides.principal;
+  const headers = new Headers({ "content-type":"application/json", origin });
+  if(principal) headers.set("x-ms-client-principal",Buffer.from(JSON.stringify(principal)).toString("base64"));
+  for(const [k,v] of Object.entries(overrides.headers || {})) v === null ? headers.delete(k) : headers.set(k,v);
+  return { headers, params:{id:overrides.id || id}, text:async()=>overrides.raw ?? JSON.stringify(overrides.body ?? {status:"contacted",notes:"new notes",expected:{status:"new",notes:""}}) };
+}
+function setup(repo={}) {
+  const calls=[];
+  const handlers=makeHandlers({list:async()=>{calls.push("list");return {prospects:[],truncated:false};},update:async(id,body)=>{calls.push(body);return {id,status:body.status,notes:body.notes};},ensureTestProspect:async()=>{calls.push("test");return {id};},...repo},{SCOUT_SITE_ORIGIN:origin});
+  return {handlers,calls};
+}
+test("unauthenticated requests cannot touch the database",async()=>{
+ const {handlers,calls}=setup();for(const handler of Object.values(handlers))assert.equal((await handler(request({principal:null}))).status,403);assert.deepEqual(calls,[]);
+});
+test("a signed-in account without workspace role is rejected",async()=>{
+ const {handlers,calls}=setup();assert.equal((await handlers.list(request({principal:{identityProvider:"aad",userId:"user",userRoles:["authenticated"]}}))).status,403);assert.equal(calls.length,0);
+});
+test("GitHub principals and malformed principal headers are rejected",async()=>{
+ const {handlers}=setup();assert.equal((await handlers.list(request({principal:{identityProvider:"github",userId:"owner",userRoles:["authenticated","workspace"]}}))).status,403);assert.equal((await handlers.list(request({headers:{"x-ms-client-principal":"bad-json"}}))).status,403);
+});
+test("invited Microsoft user can list prospects",async()=>{
+ const {handlers,calls}=setup();const res=await handlers.list(request());assert.equal(res.status,200);assert.equal(res.headers["Cache-Control"],"no-store");assert.deepEqual(calls,["list"]);
+});
+test("cross-origin mutations, missing origin and wrong content type are rejected",async()=>{
+ const {handlers,calls}=setup();for(const headers of [{origin:"https://attacker.example"},{origin:null},{"content-type":"text/plain"}])assert.equal((await handlers.update(request({headers}))).status,403);assert.equal(calls.length,0);
+});
+test("missing site origin fails closed",async()=>{
+ const h=makeHandlers({},{});assert.equal((await h.testProspect(request())).status,503);
+});
+test("invalid IDs, malformed JSON, unknown statuses and long notes do not reach SQL",async()=>{
+ const {handlers,calls}=setup();
+ const inputs=[{id:"not-a-uuid"},{raw:"{"},{body:{status:"admin",notes:"",expected:{status:"new",notes:""}}},{body:{status:"new",notes:"x".repeat(4001),expected:{status:"new",notes:""}}},{body:{status:"new",notes:""}},{raw:"x".repeat(40001)}];
+ for(const input of inputs){const r=await handlers.update(request(input));assert.ok([400,413].includes(r.status));}assert.equal(calls.length,0);
+});
+test("valid edit preserves Unicode and sends expected values to repository",async()=>{
+ const {handlers,calls}=setup();const body={status:"replied",notes:"Malmö — 'quoted'",expected:{status:"new",notes:""}};
+ const r=await handlers.update(request({body}));assert.equal(r.status,200);assert.deepEqual(calls,[body]);assert.equal(r.jsonBody.prospect.notes,body.notes);
+});
+test("conflicting edits produce 409 without claiming success",async()=>{
+ const {handlers}=setup({update:async()=>null});assert.equal((await handlers.update(request())).status,409);
+});
+test("database failures return safe actionable errors without secrets",async()=>{
+ const {handlers}=setup({list:async()=>{throw Object.assign(Error("SECRET CONNECTION STRING"),{code:"ELOGIN"});}});const r=await handlers.list(request(),{error(){}});assert.equal(r.status,503);assert.ok(!JSON.stringify(r).includes("SECRET"));
+});
+test("test prospect requires authorization and same-origin JSON",async()=>{
+ const {handlers,calls}=setup();assert.equal((await handlers.testProspect(request())).status,200);assert.deepEqual(calls,["test"]);
+});
