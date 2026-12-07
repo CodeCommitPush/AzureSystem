@@ -1,0 +1,38 @@
+{
+  "routes": [
+    {
+      "route": "/.auth/login/github*",
+      "statusCode": 404
+    },
+    {
+      "route": "/.auth/*",
+      "allowedRoles": [
+        "anonymous"
+      ]
+    },
+    {
+      "route": "/access-denied.html",
+      "allowedRoles": [
+        "anonymous"
+      ]
+    },
+    {
+      "route": "/*",
+      "allowedRoles": [
+        "workspace"
+      ]
+    }
+  ],
+  "responseOverrides": {
+    "401": {
+      "statusCode": 302,
+      "redirect": "/.auth/login/aad?post_login_redirect_uri=.referrer"
+    },
+    "403": {
+      "rewrite": "/access-denied.html"
+    }
+  },
+  "globalHeaders": {
+    "Cache-Control": "no-store"
+  }
+}
