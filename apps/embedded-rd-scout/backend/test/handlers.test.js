@@ -74,3 +74,13 @@ test("database diagnostics classify known driver failures without echoing raw me
  [Error("private-value"),"DATABASE_ERROR"]
  ]){const result=databaseFailure(error,env);assert.equal(result.code,code);assert.ok(!JSON.stringify(result).includes("private-value"));}
 });
+
+test("nested driver AggregateError exposes only the safe Entra classification",()=>{
+ const {databaseFailure}=require('../src/handlers');
+ const env=Object.fromEntries(['SCOUT_SQL_SERVER','SCOUT_SQL_DATABASE','SCOUT_TENANT_ID','SCOUT_CLIENT_ID','SCOUT_CLIENT_SECRET'].map(k=>[k,'private-value']));
+ const error={originalError:new AggregateError([{code:'EFEDAUTH'},new AggregateError([Error('AADSTS7000215 private-value')])])};
+ const result=databaseFailure(error,env);assert.equal(result.code,'CLIENT_SECRET');assert.ok(!JSON.stringify(result).includes('private-value'));
+ const unknown=databaseFailure({originalError:new AggregateError([{code:'EFEDAUTH'},Error('AADSTS7000218 private-value')])},env);
+ assert.equal(unknown.code,'ENTRA_TOKEN');assert.ok(unknown.error.includes('AADSTS7000218'));assert.ok(!JSON.stringify(unknown).includes('private-value'));
+ const cycle={};cycle.cause=cycle;assert.equal(databaseFailure(cycle,env).code,'DATABASE_ERROR');
+});
