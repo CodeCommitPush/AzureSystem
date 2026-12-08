@@ -2,7 +2,7 @@
 -- Replace this value with Enterprise applications > scout-api > Object ID.
 -- This is NOT the Object ID on the App registrations page or the client ID.
 SET XACT_ABORT ON;
-DECLARE @objectId uniqueidentifier = TRY_CONVERT(uniqueidentifier, 'REPLACE_WITH_ENTERPRISE_APPLICATION_OBJECT_ID');
+DECLARE @objectId uniqueidentifier = TRY_CONVERT(uniqueidentifier, 'bab7b6ce-9e83-4679-ab01-48ee1539a687');
 IF @objectId IS NULL THROW 50001, 'Set the enterprise application Object ID before running this script.', 1;
 
 DECLARE @sid varbinary(16) = CONVERT(varbinary(16), @objectId);
