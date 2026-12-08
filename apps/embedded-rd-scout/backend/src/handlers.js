@@ -24,7 +24,16 @@ function databaseFailure(error, env) {
   const keys = ["SCOUT_SQL_SERVER","SCOUT_SQL_DATABASE","SCOUT_TENANT_ID","SCOUT_CLIENT_ID","SCOUT_CLIENT_SECRET"];
   const missing = keys.filter(key => !env[key]?.trim());
   if (missing.length) return { code: "CONFIG_MISSING", error: "Missing Azure backend settings: " + missing.join(", ") + ". Add them to levchenko-home Production environment variables and save." };
-  const chain = [error, error?.originalError, error?.originalError?.info, error?.cause, ...(error?.precedingErrors || [])].filter(Boolean);
+  // The driver can wrap Entra failures in nested AggregateError.errors.
+  const chain = [], queue = [error], seen = new Set();
+  while (queue.length && chain.length < 50) {
+    const item = queue.shift();
+    if (!item || typeof item !== "object" || seen.has(item)) continue;
+    seen.add(item); chain.push(item);
+    queue.push(item.originalError, item.info, item.cause);
+    if (Array.isArray(item.errors)) queue.push(...item.errors.slice(0,20));
+    if (Array.isArray(item.precedingErrors)) queue.push(...item.precedingErrors.slice(0,20));
+  }
   const numbers = chain.map(e => Number(e.number));
   const codes = chain.map(e => e.code);
   const text = chain.map(e => String(e.message || "")).join(" ");
@@ -38,13 +47,20 @@ function databaseFailure(error, env) {
     return { code: "SQL_PERMISSION", error: "The backend signed in but lacks permission to query the database. Check the scout-api database grants." };
   if (numbers.includes(208))
     return { code: "SQL_SCHEMA", error: "The backend reached a database where Scout tables were not found. Check SCOUT_SQL_DATABASE is embedded-rd-scout." };
+  if (codes.includes("EFEDAUTH")) {
+    const aadCode = text.match(/AADSTS[0-9]{5,10}/i)?.[0].toUpperCase();
+    return { code: "ENTRA_TOKEN", error: "Microsoft could not issue the backend's SQL access token" + (aadCode ? " (" + aadCode + ")" : "") + ". Check the backend application client ID, tenant ID and client secret Value. Database tables do not need to be recreated." };
+  }
   if (codes.includes("ELOGIN") || numbers.includes(18456))
     return { code: "SQL_LOGIN", error: "Backend database sign-in failed. Check its client ID, secret and the Enterprise application identity mapped to the scout-api database user." };
   if (codes.some(code => ["ETIMEOUT","ESOCKET","ENOTFOUND","ECONNREFUSED","EINSTLOOKUP"].includes(code)))
     return { code: "SQL_CONNECTION", error: "The backend could not establish a SQL connection. Check SCOUT_SQL_SERVER and the server firewall. If the database was paused, wait briefly and click Reload prospects." };
   if (codes.includes("EREQUEST"))
     return { code: "SQL_QUERY", error: "The backend reached SQL but its query failed. This needs a code or schema check. Report diagnostic SQL_QUERY." };
-  return { code: "DATABASE_ERROR", error: "Database operation failed. Report diagnostic DATABASE_ERROR so we can investigate without changing settings blindly." };
+  const knownNames = ["TypeError","ReferenceError","SyntaxError","RangeError","AggregateError","AuthenticationError","CredentialUnavailableError","RestError","ConnectionError","RequestError"];
+  const name = chain.map(e => e.name).find(n => knownNames.includes(n));
+  const tag = name ? "DATABASE_ERROR/" + name : "DATABASE_ERROR/UNCLASSIFIED";
+  return { code: "DATABASE_ERROR", error: "The backend failed with diagnostic " + tag + ". Report this diagnostic; no database reset is needed." };
 }
 
 function makeHandlers(repo, env = process.env) {
