@@ -20,6 +20,33 @@ function mutationAllowed(request, siteOrigin) {
       request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() === "application/json";
   } catch { return false; }
 }
+function databaseFailure(error, env) {
+  const keys = ["SCOUT_SQL_SERVER","SCOUT_SQL_DATABASE","SCOUT_TENANT_ID","SCOUT_CLIENT_ID","SCOUT_CLIENT_SECRET"];
+  const missing = keys.filter(key => !env[key]?.trim());
+  if (missing.length) return { code: "CONFIG_MISSING", error: "Missing Azure backend settings: " + missing.join(", ") + ". Add them to levchenko-home Production environment variables and save." };
+  const chain = [error, error?.originalError, error?.originalError?.info, error?.cause, ...(error?.precedingErrors || [])].filter(Boolean);
+  const numbers = chain.map(e => Number(e.number));
+  const codes = chain.map(e => e.code);
+  const text = chain.map(e => String(e.message || "")).join(" ");
+  if (numbers.includes(40615) || /firewall|not allowed to access the server/i.test(text))
+    return { code: "SQL_FIREWALL", error: "The SQL firewall rejected the backend connection. Check embedded-scout server Networking settings." };
+  if (/AADSTS7000215|AADSTS7000222/i.test(text))
+    return { code: "CLIENT_SECRET", error: "Microsoft rejected the backend client secret. Check SCOUT_CLIENT_SECRET contains the secret Value (not Secret ID), and that it has not expired." };
+  if (/AADSTS700016|AADSTS90002/i.test(text))
+    return { code: "APP_IDENTITY", error: "Microsoft could not find the backend application in this tenant. Check SCOUT_CLIENT_ID is Application (client) ID and SCOUT_TENANT_ID is Directory (tenant) ID." };
+  if (numbers.includes(229))
+    return { code: "SQL_PERMISSION", error: "The backend signed in but lacks permission to query the database. Check the scout-api database grants." };
+  if (numbers.includes(208))
+    return { code: "SQL_SCHEMA", error: "The backend reached a database where Scout tables were not found. Check SCOUT_SQL_DATABASE is embedded-rd-scout." };
+  if (codes.includes("ELOGIN") || numbers.includes(18456))
+    return { code: "SQL_LOGIN", error: "Backend database sign-in failed. Check its client ID, secret and the Enterprise application identity mapped to the scout-api database user." };
+  if (codes.some(code => ["ETIMEOUT","ESOCKET","ENOTFOUND","ECONNREFUSED","EINSTLOOKUP"].includes(code)))
+    return { code: "SQL_CONNECTION", error: "The backend could not establish a SQL connection. Check SCOUT_SQL_SERVER and the server firewall. If the database was paused, wait briefly and click Reload prospects." };
+  if (codes.includes("EREQUEST"))
+    return { code: "SQL_QUERY", error: "The backend reached SQL but its query failed. This needs a code or schema check. Report diagnostic SQL_QUERY." };
+  return { code: "DATABASE_ERROR", error: "Database operation failed. Report diagnostic DATABASE_ERROR so we can investigate without changing settings blindly." };
+}
+
 function makeHandlers(repo, env = process.env) {
   function wrap(action, write = false) {
     return async (request, context) => {
@@ -29,8 +56,9 @@ function makeHandlers(repo, env = process.env) {
       try { return await action(request); }
       catch (error) {
         // Never log tokens, database messages, submitted notes or connection configuration.
-        context?.error("Scout operation failed", { code: error.code || "UNKNOWN" });
-        return reply(503, { error: "Database unavailable or backend setup incomplete. Check Azure configuration, database permissions and networking, then retry." });
+        const failure = databaseFailure(error, env);
+        context?.error("Scout operation failed", { code: failure.code });
+        return reply(503, failure);
       }
     };
   }
@@ -54,4 +82,4 @@ function makeHandlers(repo, env = process.env) {
     testProspect: wrap(async () => reply(200, { prospect: await repo.ensureTestProspect() }), true)
   };
 }
-module.exports = { makeHandlers, authorized, mutationAllowed };
+module.exports = { makeHandlers, authorized, mutationAllowed, databaseFailure };

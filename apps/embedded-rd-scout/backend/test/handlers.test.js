@@ -47,8 +47,30 @@ test("conflicting edits produce 409 without claiming success",async()=>{
  const {handlers}=setup({update:async()=>null});assert.equal((await handlers.update(request())).status,409);
 });
 test("database failures return safe actionable errors without secrets",async()=>{
- const {handlers}=setup({list:async()=>{throw Object.assign(Error("SECRET CONNECTION STRING"),{code:"ELOGIN"});}});const r=await handlers.list(request(),{error(){}});assert.equal(r.status,503);assert.ok(!JSON.stringify(r).includes("SECRET"));
+ const {handlers}=setup({list:async()=>{throw Object.assign(Error("SECRET CONNECTION STRING"),{code:"ELOGIN"});}});const r=await handlers.list(request(),{error(){}});assert.equal(r.status,503);assert.ok(!JSON.stringify(r).includes("SECRET CONNECTION STRING"));
 });
 test("test prospect requires authorization and same-origin JSON",async()=>{
  const {handlers,calls}=setup();assert.equal((await handlers.testProspect(request())).status,200);assert.deepEqual(calls,["test"]);
+});
+
+test("database diagnostics identify missing setting names without disclosing values",()=>{
+ const {databaseFailure}=require("../src/handlers");
+ const result=databaseFailure(Error("RAW SECRET"),{SCOUT_SQL_SERVER:"example.database.windows.net"});
+ assert.equal(result.code,"CONFIG_MISSING");assert.ok(result.error.includes("SCOUT_CLIENT_ID"));
+ assert.ok(!JSON.stringify(result).includes("example.database.windows.net"));assert.ok(!JSON.stringify(result).includes("RAW SECRET"));
+});
+test("database diagnostics classify known driver failures without echoing raw messages",()=>{
+ const {databaseFailure}=require("../src/handlers");
+ const env=Object.fromEntries(["SCOUT_SQL_SERVER","SCOUT_SQL_DATABASE","SCOUT_TENANT_ID","SCOUT_CLIENT_ID","SCOUT_CLIENT_SECRET"].map(k=>[k,"private-value"]));
+ for(const [error,code] of [
+ [{code:"ELOGIN",message:"AADSTS7000215 private-value"},"CLIENT_SECRET"],
+ [{code:"ELOGIN",message:"AADSTS700016 private-value"},"APP_IDENTITY"],
+ [{code:"EREQUEST",originalError:{info:{number:229}}},"SQL_PERMISSION"],
+ [{code:"EREQUEST",number:208},"SQL_SCHEMA"],
+ [{code:"ELOGIN",number:40615},"SQL_FIREWALL"],
+ [{code:"ELOGIN"},"SQL_LOGIN"],
+ [{code:"ETIMEOUT"},"SQL_CONNECTION"],
+ [{code:"EREQUEST",number:156},"SQL_QUERY"],
+ [Error("private-value"),"DATABASE_ERROR"]
+ ]){const result=databaseFailure(error,env);assert.equal(result.code,code);assert.ok(!JSON.stringify(result).includes("private-value"));}
 });

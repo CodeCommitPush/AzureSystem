@@ -2,7 +2,7 @@
 const statuses=["new","shortlisted","contacted","replied","not_interested"];
 const label=s=>s.replaceAll("_"," ").replace(/^./,c=>c.toUpperCase());
 const el=id=>document.getElementById(id);
-let people=[],selectedId=null,loading=false,saving=false;
+let people=[],selectedId=null,loading=false,saving=false,connected=false;
 function matchingPeople(rows,query,location,status){const term=query.trim().toLowerCase();return rows.filter(p=>(!location||p.location===location)&&(!status||p.status===status)&&[p.name,p.role,p.company,p.location,p.fit].join(" ").toLowerCase().includes(term));}
 function safeUrl(value){try{const u=new URL(value);return ["https:","http:"].includes(u.protocol)?u.href:null;}catch{return null;}}
 function options(id,values){values.forEach(value=>{const o=document.createElement("option");o.value=value;o.textContent=label(value);el(id).append(o);});}
@@ -35,13 +35,14 @@ function render(){
  for(const value of [p.company,p.location,p.fit||"Not recorded",label(p.status)]){const td=document.createElement("td");td.textContent=value;row.append(td);}el("prospects").append(row);}
  el("count").textContent=loading?"Loading…":rows.length+" of "+people.length+" prospects";
  el("empty").hidden=loading||rows.length!==0;
- el("empty").textContent=people.length?"No prospects match these filters.":"No prospects yet. Add the fictional test prospect to verify saving.";
+ el("add-test").disabled=!connected||loading||saving;
+ el("empty").textContent=!connected?"Prospects could not be loaded. Resolve the connection error above, then reload.":people.length?"No prospects match these filters.":"No prospects yet. Add the fictional test prospect to verify saving.";
 }
 async function load(skipPrompt=false){
  if(loading||saving||(!skipPrompt&&!mayDiscard()))return;
  loading=true;el("reload").disabled=true;el("add-test").disabled=true;render();message("Connecting to your database…");
- try{const data=await api("prospects");people=data.prospects;clearDetails();const prior=el("location").value;el("location").replaceChildren();const all=document.createElement("option");all.value="";all.textContent="All locations";el("location").append(all);options("location",[...new Set(people.map(p=>p.location).filter(Boolean))].sort());el("location").value=prior;message(data.truncated?"Showing the first 500 prospects. Pagination will be needed for larger lists.":"Connected to Azure SQL. Saved changes persist between visits.");}
- catch(error){message(error.message||"Unable to connect. Check your sign-in and Azure API configuration, then reload prospects.",true);}
+ try{const data=await api("prospects");people=data.prospects;connected=true;clearDetails();const prior=el("location").value;el("location").replaceChildren();const all=document.createElement("option");all.value="";all.textContent="All locations";el("location").append(all);options("location",[...new Set(people.map(p=>p.location).filter(Boolean))].sort());el("location").value=prior;message(data.truncated?"Showing the first 500 prospects. Pagination will be needed for larger lists.":"Connected to Azure SQL. Saved changes persist between visits.");}
+ catch(error){connected=false;message(error.message||"Unable to connect. Check your sign-in and Azure API configuration, then reload prospects.",true);}
  finally{loading=false;el("reload").disabled=false;el("add-test").disabled=false;render();}
 }
 ["search","location","filter-status"].forEach(id=>el(id).addEventListener(id==="search"?"input":"change",render));
