@@ -11,11 +11,11 @@ In Azure Portal > Microsoft Entra ID > App registrations > New registration:
 
 Record Application (client) ID and Directory (tenant) ID. Under Certificates & secrets, create a client secret; copy its VALUE directly to Azure's backend settings in step 3. Do not copy secrets into GitHub, frontend files, chat, logs or screenshots. Record its expiry and rotate before expiry. No delegated Microsoft Graph permissions are needed for this API.
 
-Go to Microsoft Entra ID > Enterprise applications > scout-api and record its Object ID. This is different from the App registrations Object ID and the Application/client ID.
+Use the Application (client) ID for both SCOUT_CLIENT_ID and explicit SQL service-principal SID creation. Do not substitute either Object ID.
 
 ## 2. Grant database access
 
-Open embedded-rd-scout > Query editor as the Entra admin. Copy database/002_grant_api_access.sql, substitute the Enterprise application Object ID, and run it. Do not rerun 001_initial_schema.sql. This grants table SELECT, two-column UPDATE and INSERT on companies/people for the explicit test button. It grants no database owner, schema modification or DELETE permissions. WITH SID avoids requiring directory-reader permissions on the SQL server identity.
+Open embedded-rd-scout > Query editor as the Entra admin. For the corrected identity and restricted grants, follow section 7 of the [working Azure setup runbook](../../../docs/azure-setup-runbook.md). The original database/002_grant_api_access.sql uses the wrong ID and must not be run unmodified. Do not rerun 001_initial_schema.sql. This grants table SELECT, two-column UPDATE and INSERT on companies/people for the explicit test button. It grants no database owner, schema modification or DELETE permissions. WITH SID avoids requiring directory-reader permissions on the SQL server identity.
 
 ## 3. Configure API settings
 
@@ -30,7 +30,7 @@ In Static Web Apps > levchenko-home > Settings > Environment variables (called C
 | SCOUT_CLIENT_SECRET | Client secret VALUE |
 | SCOUT_SITE_ORIGIN | Exact homepage origin, e.g. https://your-site.azurestaticapps.net (no trailing slash or path) |
 
-Save. These are server-side settings, not GitHub build variables. Azure injects them into managed Functions. Preview environments do not automatically get permission to the production database; do not copy production credentials to untrusted preview deployments. The website can load while the API reports an incomplete-setup error.
+Save and press Apply. These are server-side settings, not GitHub build variables. Azure injects them into managed Functions. Preview environments do not automatically get permission to the production database; do not copy production credentials to untrusted preview deployments. The website can load while the API reports an incomplete-setup error.
 
 ## 4. Allow the backend through the SQL firewall
 
